@@ -105,6 +105,11 @@
 .logo-source-url { font:calc(11px * var(--studio-ui-scale))/1.5 var(--font-mono); overflow-wrap:anywhere; user-select:text; }
 #settingsDialog { --subscription-action-width:calc(84px * var(--studio-ui-scale)); }
 #settingsDialog .epg-apply-row, #settingsDialog .subscription-row { display:grid; grid-template-columns:minmax(0,1fr) var(--subscription-action-width); gap:calc(8px * var(--studio-ui-scale)); align-items:stretch; }
+#settingsDialog .subscription-row { grid-template-columns:minmax(0,1fr) repeat(2,var(--subscription-action-width)); }
+@media(max-width:480px) {
+ #settingsDialog { --subscription-action-width:calc(58px * var(--studio-ui-scale)); }
+ #settingsDialog .subscription-row { gap:calc(5px * var(--studio-ui-scale)); }
+}
 #settingsDialog .epg-apply-row input, #settingsDialog .subscription-row input { width:100%; min-width:0; height:calc(40px * var(--studio-ui-scale)); min-height:calc(40px * var(--studio-ui-scale)); margin:0; }
 #settingsDialog .epg-apply-row button, #settingsDialog .subscription-row button { width:100%; min-width:0; height:calc(40px * var(--studio-ui-scale)); min-height:calc(40px * var(--studio-ui-scale)); padding:calc(6px * var(--studio-ui-scale)); font-size:calc(12px * var(--studio-ui-scale)); white-space:nowrap; }
 input[type="checkbox"]:focus:not(:focus-visible) { outline:none; box-shadow:none; }

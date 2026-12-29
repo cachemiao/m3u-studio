@@ -39,6 +39,7 @@ Try channel organization, drag-and-drop sorting and bulk editing online, with no
 - **Automatic logo matching:** a shared logo library with matching by name and alias, search and batch uploads.
 - **Bulk editing and source checks:** replace URLs and edit fields in bulk, move or copy channels between playlists, and check channel response times to help identify unresponsive sources.
 - **Multiple playlist subscriptions:** import M3U / TXT from files, pasted text or URLs, then publish separate or combined subscriptions with custom short URLs.
+- **M3U / TXT file export:** download the corresponding file beside each link in Subscriptions & EPG; playlist settings and group context menus also export M3U. Includes applied drafts without publishing. M3U preserves groups, order, logos, EPG, catch-up and FCC.
 - **EPG, catch-up and FCC:** configure program guides, catch-up and FCC parameters per channel and include them in subscription exports.
 - **Self-hosted:** lightweight design with AMD64 / ARM64 images for NAS devices, servers and ARM boxes such as the Phicomm N1. Keep your data on your own device, with no external frontend CDN dependencies.
 

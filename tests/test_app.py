@@ -1,13 +1,21 @@
 import importlib.util, io
+from secrets import token_urlsafe
 from pathlib import Path
 import pytest
 from PIL import Image
 
+# Disposable credentials for isolated pytest databases; never real account credentials.
+TEST_PASSWORD = token_urlsafe(24)
+SETUP_PASSWORD = token_urlsafe(24)
+OTHER_PASSWORD = token_urlsafe(24)
+CHANGED_PASSWORD = token_urlsafe(24)
+ENV_PASSWORD = token_urlsafe(24)
+
 @pytest.fixture
 def server(tmp_path, monkeypatch):
     monkeypatch.setenv('DATA_DIR', str(tmp_path))
-    monkeypatch.setenv('ADMIN_PASSWORD', 'test-password-12345')
-    monkeypatch.setenv('PUBLIC_BASE_URL', 'http://192.168.6.3:8324')
+    monkeypatch.setenv('ADMIN_PASSWORD', TEST_PASSWORD)
+    monkeypatch.setenv('PUBLIC_BASE_URL', 'http://192.0.2.3:8324')
     spec = importlib.util.spec_from_file_location('iptv_server', Path(__file__).parents[1] / 'app/server.py')
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -20,15 +28,15 @@ def auth():
 
 def client(server, auth):
     c = server.app.test_client()
-    response = c.post('/api/auth/login', json={'username':'admin','password':'test-password-12345'}, headers=auth)
+    response = c.post('/api/auth/login', json={'username':'admin','password':TEST_PASSWORD}, headers=auth)
     assert response.status_code == 200
     return c
 
 def sample():
     def playlist(ident, enabled=True):
         return {'id':ident,'name':ident,'groups':['央视','卫视'], 'enabled':enabled, 'epg':'https://example.com/'+ident+'.xml', 'channels':[
-            {'id':'a','name':'CCTV-1','group':'央视','url':'rtp://239.1.1.1:4120','logo':'/logo/CCTV1.png','epg_id':'cctv1','catchup_url':'rtsp://192.168.8.1/replay?start={utc}&end={utcend}'},
-            {'id':'b','name':'湖南卫视','group':'卫视','url':'http://192.168.8.3:3224/udp/239.1.1.2:4120'}]}
+            {'id':'a','name':'CCTV-1','group':'央视','url':'rtp://239.1.1.1:4120','logo':'/logo/CCTV1.png','epg_id':'cctv1','catchup_url':'rtsp://198.51.100.1/replay?start={utc}&end={utcend}'},
+            {'id':'b','name':'湖南卫视','group':'卫视','url':'http://198.51.100.3:3224/udp/239.1.1.2:4120'}]}
     return {'revision':0,'epg':'https://example.com/epg.xml','lists':[playlist('neimeng'),playlist('shanghai',False)]}
 
 def test_auth_and_csrf(server, auth):
@@ -37,7 +45,7 @@ def test_auth_and_csrf(server, auth):
     assert c.get('/api/state').status_code==401
     assert c.get('/tv.m3u').status_code==200
     assert c.get('/healthz').status_code==200
-    assert c.post('/api/auth/login',json={'username':'admin','password':'test-password-12345'},headers=auth).status_code==200
+    assert c.post('/api/auth/login',json={'username':'admin','password':TEST_PASSWORD},headers=auth).status_code==200
     assert c.get('/api/state').status_code==200
     assert c.put('/api/state',json=sample()).status_code==403
 
@@ -47,7 +55,7 @@ def test_save_export_isolation_and_conflict(server,auth):
     m3u=c.get('/tv.m3u').text
     assert m3u.count('#EXTINF')==2
     assert 'http://localhost/logo/CCTV1.png' in m3u
-    assert 'catchup-source="rtsp://192.168.8.1/replay?start={utc}&end={utcend}"' in m3u
+    assert 'catchup-source="rtsp://198.51.100.1/replay?start={utc}&end={utcend}"' in m3u
     assert 'shanghai.xml' not in m3u
     assert c.get('/lists/shanghai/tv.m3u').text.count('#EXTINF')==2
     assert c.get('/lists/missing/tv.txt').status_code==404
@@ -123,29 +131,29 @@ def test_first_run_setup_login_and_no_reinitialization(server,auth):
     assert c.get('/api/auth/status').json=={'initialized':False,'authenticated':False,'username':'','version':server.APP_VERSION}
     assert c.get('/api/state').status_code==401
     assert c.post('/api/auth/setup',json={'username':'测试用户','password':'123'},headers=auth).status_code==400
-    assert c.post('/api/auth/setup',json={'username':'测试用户','password':'my-password-123'},headers=auth).status_code==200
+    assert c.post('/api/auth/setup',json={'username':'测试用户','password':SETUP_PASSWORD},headers=auth).status_code==200
     assert c.get('/api/state').status_code==200
-    assert c.post('/api/auth/setup',json={'username':'other','password':'other-password'},headers=auth).status_code==409
-    assert server.account()[1]!='my-password-123'
+    assert c.post('/api/auth/setup',json={'username':'other','password':OTHER_PASSWORD},headers=auth).status_code==409
+    assert server.account()[1]!=SETUP_PASSWORD
     assert c.post('/api/auth/logout',headers=auth).status_code==200
     assert c.get('/api/state').status_code==401
     assert c.post('/api/auth/login',json={'username':'测试用户','password':'wrong'},headers=auth).status_code==401
-    assert c.post('/api/auth/login',json={'username':'测试用户','password':'my-password-123'},headers=auth).status_code==200
+    assert c.post('/api/auth/login',json={'username':'测试用户','password':SETUP_PASSWORD},headers=auth).status_code==200
 
 
 def test_web_account_change_revokes_other_sessions(server,auth):
     first=client(server,auth);second=client(server,auth)
-    changed={'username':'new-admin','current_password':'test-password-12345','password':'new-password-123'}
+    changed={'username':'new-admin','current_password':TEST_PASSWORD,'password':CHANGED_PASSWORD}
     assert first.put('/api/auth/account',json=changed,headers=auth).status_code==200
     assert first.get('/api/state').status_code==200
     assert second.get('/api/state').status_code==401
-    assert second.post('/api/auth/login',json={'username':'admin','password':'test-password-12345'},headers=auth).status_code==401
-    assert second.post('/api/auth/login',json={'username':'new-admin','password':'new-password-123'},headers=auth).status_code==200
+    assert second.post('/api/auth/login',json={'username':'admin','password':TEST_PASSWORD},headers=auth).status_code==401
+    assert second.post('/api/auth/login',json={'username':'new-admin','password':CHANGED_PASSWORD},headers=auth).status_code==200
 
 
 def test_account_migration_persistence_ignores_changed_env(server,auth,monkeypatch):
     original=server.account()
-    monkeypatch.setenv('ADMIN_PASSWORD','new-env-password')
+    monkeypatch.setenv('ADMIN_PASSWORD',ENV_PASSWORD)
     spec=importlib.util.spec_from_file_location('restarted_server',Path(__file__).parents[1]/'app/server.py')
     restarted=importlib.util.module_from_spec(spec);spec.loader.exec_module(restarted)
     assert restarted.account()==original
@@ -154,26 +162,26 @@ def test_account_migration_persistence_ignores_changed_env(server,auth,monkeypat
 
 def test_automatic_base_uses_access_host(server,auth):
     c=client(server,auth)
-    c.post('/api/auth/login',json={'username':'admin','password':'test-password-12345'},headers=auth,base_url='http://192.168.6.189:8324')
-    assert c.get('/api/state',headers={'Host':'192.168.6.189:8324'}).json['base_url']=='http://192.168.6.189:8324'
+    c.post('/api/auth/login',json={'username':'admin','password':TEST_PASSWORD},headers=auth,base_url='http://192.0.2.189:8324')
+    assert c.get('/api/state',headers={'Host':'192.0.2.189:8324'}).json['base_url']=='http://192.0.2.189:8324'
     c.put('/api/state',json=sample(),headers=auth)
-    assert 'http://192.168.8.189:8324/logo/CCTV1.png' in c.get('/tv.m3u',headers={'Host':'192.168.8.189:8324'}).text
+    assert 'http://198.51.100.189:8324/logo/CCTV1.png' in c.get('/tv.m3u',headers={'Host':'198.51.100.189:8324'}).text
 
 
 def test_fcc_export_import_and_clear(server,auth):
     c=client(server,auth);s=sample()
-    s['lists'][0]['channels'][0]['fcc_url']='udp://10.255.14.152:15970'
-    s['lists'][0]['channels'][1]['url']='http://192.168.6.3:3224/rtp/239.1.1.2:4120?r2h-token=a%2Bb&fcc-type=huawei'
-    s['lists'][0]['channels'][1]['fcc_url']='10.255.14.152:8027'
+    s['lists'][0]['channels'][0]['fcc_url']='udp://203.0.113.152:15970'
+    s['lists'][0]['channels'][1]['url']='http://192.0.2.3:3224/rtp/239.1.1.2:4120?r2h-token=a%2Bb&fcc-type=huawei'
+    s['lists'][0]['channels'][1]['fcc_url']='203.0.113.152:8027'
     assert c.put('/api/state',json=s,headers=auth).status_code==200
     text=c.get('/tv.m3u').text
-    assert 'rtp://239.1.1.1:4120/?fcc=10.255.14.152:15970' in text
-    assert 'r2h-token=a%2Bb&fcc-type=huawei&fcc=10.255.14.152:8027' in text
+    assert 'rtp://239.1.1.1:4120/?fcc=203.0.113.152:15970' in text
+    assert 'r2h-token=a%2Bb&fcc-type=huawei&fcc=203.0.113.152:8027' in text
     imported=c.post('/api/import',json={'text':text},headers=auth).json
-    assert imported['channels'][0]['fcc_url']=='10.255.14.152:15970'
+    assert imported['channels'][0]['fcc_url']=='203.0.113.152:15970'
     assert 'fcc=' not in imported['channels'][0]['url']
     txt_import=c.post('/api/import',json={'text':c.get('/tv.txt').text},headers=auth).json
-    assert txt_import['channels'][1]['fcc_url']=='10.255.14.152:8027'
+    assert txt_import['channels'][1]['fcc_url']=='203.0.113.152:8027'
     state=c.get('/api/state').json;state['lists'][0]['channels'][0]['fcc_url']=''
     assert c.put('/api/state',json=state,headers=auth).status_code==200
     assert 'rtp://239.1.1.1:4120\n' in c.get('/tv.m3u').text
@@ -181,11 +189,11 @@ def test_fcc_export_import_and_clear(server,auth):
 
 def test_fcc_invalid_address_and_url_query_preservation(server,auth):
     c=client(server,auth);s=sample()
-    s['lists'][0]['channels'][0]['fcc_url']='10.255.1.1:99999'
+    s['lists'][0]['channels'][0]['fcc_url']='203.0.113.1:99999'
     assert c.put('/api/state',json=s,headers=auth).status_code==400
-    assert server.fcc_address('http://192.168.6.3:3224/rtp/239.1.1.1:4120?fcc=10.1.1.1:8027')=='10.1.1.1:8027'
+    assert server.fcc_address('http://192.0.2.3:3224/rtp/239.1.1.1:4120?fcc=203.0.113.11:8027')=='203.0.113.11:8027'
     assert server.fcc_address('[2001:db8::1]:8027')=='[2001:db8::1]:8027'
-    assert server.separate_fcc('http://host/live?token=a%2Bb&fcc=10.1.1.1%3A8027&fcc-type=huawei')==('http://host/live?token=a%2Bb&fcc-type=huawei','10.1.1.1:8027')
+    assert server.separate_fcc('http://host/live?token=a%2Bb&fcc=203.0.113.11%3A8027&fcc-type=huawei')==('http://host/live?token=a%2Bb&fcc-type=huawei','203.0.113.11:8027')
 
 
 def test_login_rate_limit(server,auth):
@@ -273,13 +281,13 @@ def test_history_retains_thirty_and_migrates_legacy_backups(server,auth):
 
 def test_validate_batch_draft_does_not_change_state_or_history(server,auth):
     c=client(server,auth);draft=sample()
-    draft['lists'][0]['channels'][0]['fcc_url']='udp://10.1.1.1:8027'
+    draft['lists'][0]['channels'][0]['fcc_url']='udp://203.0.113.11:8027'
     response=c.post('/api/validate',json=draft,headers=auth)
     assert response.status_code==200
-    assert response.json['lists'][0]['channels'][0]['fcc_url']=='10.1.1.1:8027'
+    assert response.json['lists'][0]['channels'][0]['fcc_url']=='203.0.113.11:8027'
     assert server.read_state()['revision']==0
     assert c.get('/api/history').json['entries']==[]
-    draft['lists'][0]['channels'][0]['fcc_url']='10.1.1.1:99999'
+    draft['lists'][0]['channels'][0]['fcc_url']='203.0.113.11:99999'
     assert c.post('/api/validate',json=draft,headers=auth).status_code==400
     assert c.post('/api/validate',json=sample()).status_code==403
 
@@ -632,3 +640,68 @@ def test_txt_import_preserves_empty_groups_and_normalizes_headers(server):
     assert parsed['channels'][0]['group'] == 'News Sports'
     assert parsed['report']['issues'][0]['line'] == 2
     assert server.generate([parsed], '', '', 'txt').startswith('Empty,#genre#\nNews Sports,#genre#\n')
+
+def test_export_m3u_current_draft_without_publish(server, auth):
+    c = client(server, auth)
+    s = sample()
+    assert c.put('/api/state', json=s, headers=auth).status_code == 200
+    original = c.get('/tv.m3u').data
+    history = c.get('/api/history').json
+    item = s['lists'][1]
+    item['name'] = '河南移动'
+    item['groups'].reverse()
+    item['channels'][0].update(name='央视新频道', logo='/logo/央视.png',
+                              epg='https://example.com/channel.xml', fcc_url='203.0.113.10:9000')
+    data = {'list': item, 'epg': s['epg']}
+    assert server.app.test_client().post('/api/export/m3u', json=data, headers=auth).status_code == 401
+    assert c.post('/api/export/m3u', json=data).status_code == 403
+    result = c.post('/api/export/m3u', json=data, headers=auth)
+    assert result.status_code == 200
+    assert "filename*=UTF-8''%E6%B2%B3%E5%8D%97%E7%A7%BB%E5%8A%A8.m3u" in result.headers['Content-Disposition']
+    assert result.headers['Cache-Control'] == 'no-store'
+    m3u = result.data.decode('utf-8')
+    assert m3u.startswith('#EXTM3U')
+    assert m3u.count('#EXTINF') == 2
+    assert m3u.index(',湖南卫视') < m3u.index(',央视新频道')
+    assert 'tvg-id="cctv1"' in m3u
+    assert 'http://localhost/logo/%E5%A4%AE%E8%A7%86.png' in m3u
+    assert 'https://example.com/channel.xml' in m3u
+    assert 'catchup-source="rtsp://' in m3u
+    assert 'fcc=203.0.113.10:9000' in m3u
+    assert c.get('/tv.m3u').data == original
+    assert c.get('/api/history').json == history
+    assert c.get('/api/state').json['revision'] == 1
+    item['channels'][0]['url'] = 'javascript:alert(1)'
+    assert c.post('/api/export/m3u', json=data, headers=auth).status_code == 400
+
+def test_export_m3u_group_and_enabled_merge(server, auth):
+    c = client(server, auth)
+    s = sample()
+    group = c.post('/api/export/m3u', json={'list': s['lists'][0], 'group': '央视', 'epg': s['epg']}, headers=auth)
+    assert group.status_code == 200
+    assert group.text.count('#EXTINF') == 1
+    assert 'CCTV-1' in group.text and '湖南卫视' not in group.text
+    assert c.post('/api/export/m3u', json={'list': s['lists'][0], 'group': 'missing'}, headers=auth).status_code == 400
+    output = c.post('/api/export/m3u', json={'lists': s['lists'], 'epg': s['epg']}, headers=auth)
+    assert output.status_code == 200
+    assert output.text.count('#EXTINF') == 2
+    assert 'shanghai.xml' not in output.text
+    s['lists'][1]['enabled'] = True
+    output = c.post('/api/export/m3u', json={'lists': s['lists'], 'epg': s['epg']}, headers=auth)
+    assert output.text.count('#EXTINF') == 4
+    assert 'shanghai.xml' in output.text
+    assert c.get('/api/state').json['revision'] == 0
+
+def test_export_txt_same_as_subscription_format(server, auth):
+    c = client(server, auth)
+    s = sample()
+    assert c.put('/api/state', json=s, headers=auth).status_code == 200
+    before = c.get('/api/state').json
+    merged = c.post('/api/export/txt', json={'lists':s['lists'], 'epg':s['epg']}, headers=auth)
+    assert merged.status_code == 200
+    assert merged.data == c.get('/tv.txt').data
+    assert 'tv.txt' in merged.headers['Content-Disposition']
+    single = c.post('/api/export/txt', json={'list':s['lists'][1], 'epg':s['epg']}, headers=auth)
+    assert single.data == c.get('/lists/shanghai/tv.txt').data
+    assert c.get('/api/state').json == before
+    assert c.post('/api/export/zip', json={'lists':s['lists']}, headers=auth).status_code == 404

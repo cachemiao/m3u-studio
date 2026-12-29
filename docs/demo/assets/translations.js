@@ -1,5 +1,31 @@
 /* Shared UI messages; keep placeholders identical in both languages. */
 window.M3UTranslations = {
+"exportFile":{"zh":"导出","en":"Export"},
+"exportSubscriptionHint":{"zh":"导出对应列表（含已应用草稿），不发布","en":"Download this playlist, including applied drafts, without publishing"},
+"exportFileDone":{"zh":"已生成 {p0} 文件，未修改已发布订阅","en":"{p0} file generated; published subscriptions unchanged"},
+"exportFileFailed":{"zh":"{p0} 导出失败，请重试","en":"{p0} export failed. Please try again"},
+
+"exportM3u":{"zh":"导出 M3U","en":"Export M3U"},
+"exportM3uHint":{"zh":"导出当前列表（含已应用草稿），不发布","en":"Export the current playlist including applied draft edits, without publishing"},
+
+"groupContextHint":{"zh":"右键或长按打开分组选项；键盘可按 Shift+F10","en":"Right-click or long-press for group options; keyboard: Shift+F10"},
+"groupOptions":{"zh": "分组选项 · {p0}", "en": "Group options · {p0}"},
+"groupMenu":{"zh": "分组选项", "en": "Group options"},
+"groupRename":{"zh": "重命名", "en": "Rename"},
+"groupDuplicate":{"zh": "复制", "en": "Duplicate"},
+"groupTransfer":{"zh": "拷贝或移动至其他列表", "en": "Copy or move to another playlist"},
+"groupDelete":{"zh": "删除", "en": "Delete"},
+"groupOperation":{"zh": "操作", "en": "Action"},
+"groupTargetList":{"zh": "目标列表", "en": "Target playlist"},
+"groupCopySuffix":{"zh": " 副本", "en": " copy"},
+"groupNameInvalid":{"zh": "分组名称需为 1–200 个字符，不能包含逗号、双引号或控制字符", "en": "Group names must contain 1–200 characters without commas, double quotes or control characters"},
+"groupMissing":{"zh": "分组已变化，请重新打开菜单", "en": "The group changed. Open its menu again."},
+"groupInvalidAction":{"zh": "无效的分组操作", "en": "Invalid group action"},
+"groupScope":{"zh": "分组：{p0} · {p1} 个频道", "en": "Group: {p0} · {p1} channels"},
+"groupCopyHint":{"zh": "保留原分组及频道；目标列表已有同名分组时追加频道，不覆盖原有内容。", "en": "Keep the original group and channels. Channels are appended to an existing group with the same name in the target playlist."},
+"groupMoveHint":{"zh": "将整个分组及频道移至目标列表，原列表中移除该分组；目标同名分组会合并。操作可撤销。", "en": "Move the group and its channels out of the source playlist. A matching target group is merged. You can undo this change."},
+"groupApplied":{"zh": "分组修改已应用到草稿，可撤销", "en": "Group changes applied to the draft. You can undo them."},
+
 "updateCheckRateLimited":{"zh": "GitHub 限流了喵~ 请稍后再试", "en": "GitHub rate limit reached, meow~ Please try again later"},
 "updateCheckTimeout":{"zh": "检测超时了喵~ 请稍后再试", "en": "Update check timed out, meow~ Please try again later"},
 "updateCheckNetwork":{"zh": "无法连接 GitHub 喵~ 请检查网络", "en": "Cannot connect to GitHub, meow~ Please check the network"},

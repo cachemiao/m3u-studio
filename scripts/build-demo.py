@@ -14,7 +14,7 @@ ASSETS.mkdir(exist_ok=True)
 
 # Only explicitly named public UI assets are copied, never DATA_DIR or workspace files.
 files = ['translations.js', 'i18n.js', 'theme.js', 'preferences.js', 'style.css', 'studio.css',
-         'theme-colors.css', 'updates.css', 'editor-core.js', 'source-check-core.js', 'ui-dialogs.js', 'favicon.svg']
+         'theme-colors.css', 'updates.css', 'editor-core.js', 'group-core.js', 'source-check-core.js', 'ui-dialogs.js', 'favicon.svg']
 for name in files:
     shutil.copy2(ROOT / 'app/static' / name, ASSETS / name)
 for name in ['demo-runtime.js', 'demo-ui.js', 'demo.css']:

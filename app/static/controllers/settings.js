@@ -42,14 +42,57 @@
     link.click();
     setTimeout(() => URL.revokeObjectURL(address), 1000);
   }
+  async function exportM3u(scope, button, format = "m3u") {
+    if (ctx.isDemo || ctx.exportM3uBusy) return;
+    ctx.exportM3uBusy = true;
+    if (button) button.disabled = true;
+    try {
+      const response = await ctx.request("/api/export/" + format, {
+        ...ctx.json("POST", { ...scope, epg: ctx.model.state.epg }),
+        headers: {
+          "Content-Type": "application/json",
+          "X-IPTV-Request": "1",
+          "Accept-Language": window.M3UI18n.locale,
+        },
+      });
+      if (!response.ok) {
+        if (response.status === 401) ctx.showAuth(false);
+        const data = await response.json().catch(() => ({}));
+        throw Error(data.error || ctx.t("exportFileFailed", { p0: format.toUpperCase() }));
+      }
+      const disposition = response.headers.get("Content-Disposition") || "";
+      const encoded = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+      const plain = disposition.match(/filename="([^"]+)"|filename=([^;]+)/i);
+      const filename = encoded ? decodeURIComponent(encoded[1]) :
+        (plain?.[1] || plain?.[2] || "playlist." + format);
+      const address = URL.createObjectURL(await response.blob());
+      const link = ctx.el("a");
+      link.href = address;
+      link.download = filename;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(address), 1000);
+      ctx.toast(ctx.t("exportFileDone", { p0: format.toUpperCase() }));
+    } catch (error) {
+      ctx.toast(window.M3UI18n.error(error.message));
+    } finally {
+      ctx.exportM3uBusy = false;
+      if (button) button.disabled = ctx.isDemo;
+    }
+  }
   return {
+    exportM3u,
     downloadArchive,
     openListSettings,
     install() {
+      ctx.$("#exportListM3u").disabled = ctx.isDemo;
+      ctx.$("#exportListM3u").onclick = (event) => {
+        const list = ctx.current();
+        if (list) exportM3u({ list }, event.currentTarget);
+      };
       ctx.$("#settings").onclick = () => {
         ctx.$("#globalEpg").value = ctx.model.state.epg;
         ctx.$("#links").replaceChildren();
-        const add = (label, path) => {
+        const add = (label, path, format, listId) => {
           const a = ctx.el("input");
           a.type = "text";
           a.readOnly = true;
@@ -64,23 +107,37 @@
             "aria-label",
             window.M3UI18n.dynamic(() => ctx.t("m39") + label + ctx.t("m40")),
           );
-          row.append(a, copy);
+          const exportButton = ctx.button(ctx.t("exportFile"), () => {
+            const scope = listId
+              ? { list: ctx.model.state.lists.find((list) => list.id === listId) }
+              : { lists: ctx.model.state.lists };
+            if (listId && !scope.list) return;
+            exportM3u(scope, exportButton, format);
+          }, "subscription-export");
+          exportButton.disabled = ctx.isDemo;
+          exportButton.dataset.format = format;
+          exportButton.dataset.scope = listId || "merged";
+          window.M3UI18n.setAttribute(exportButton, "aria-label",
+            window.M3UI18n.dynamic(() => ctx.t("exportFile") + " · " + label));
+          window.M3UI18n.setAttribute(exportButton, "title",
+            window.M3UI18n.dynamic(() => ctx.t("exportSubscriptionHint")));
+          row.append(a, copy, exportButton);
           ctx.$("#links").append(ctx.el("strong", label), row);
         };
-        add(ctx.t("m41"), "/tv.m3u");
-        add(ctx.t("m42"), "/tv.txt");
+        add(ctx.t("m41"), "/tv.m3u", "m3u");
+        add(ctx.t("m42"), "/tv.txt", "txt");
         ctx.model.state.lists.forEach((list) => {
           add(
             window.M3UI18n.dynamic(
               () => list.name + ctx.t("m43", { p0: list.channels.length }),
             ),
-            list.slug ? `/${list.slug}.m3u` : `/lists/${list.id}/tv.m3u`,
+            list.slug ? `/${list.slug}.m3u` : `/lists/${list.id}/tv.m3u`, "m3u", list.id,
           );
           add(
             window.M3UI18n.dynamic(
               () => list.name + ctx.t("m44", { p0: list.channels.length }),
             ),
-            list.slug ? `/${list.slug}.txt` : `/lists/${list.id}/tv.txt`,
+            list.slug ? `/${list.slug}.txt` : `/lists/${list.id}/tv.txt`, "txt", list.id,
           );
         });
         ctx.$("#settingsDialog").showModal();

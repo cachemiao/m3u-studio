@@ -322,3 +322,23 @@ dialog.fixed-action-dialog > form > footer,
  :root[lang="en"] #appShell .toolbar .toolbar-controls { flex:1 1 0; justify-content:flex-end; }
  #appShell .toolbar:has(.bulk-toolbar.has-selection) .workspace-commandbar { flex-basis:100%; width:100%; }
 }
+
+/* Group options stay in the top layer, clear of sidebar clipping. */
+.group-options-menu { position:fixed; inset:auto; margin:0; padding:6px; width:248px; max-width:calc(100vw - 16px); max-height:calc(100dvh - 16px); overflow:auto; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); box-shadow:0 8px 28px var(--shadow); }
+.group-options-menu:popover-open { display:grid; gap:2px; }
+.group-menu-item { display:flex; gap:10px; align-items:center; text-align:left; padding:9px 10px; border:0; border-radius:6px; background:transparent; font-size:13px; line-height:1.4; }
+.group-menu-item:hover,.group-menu-item:focus-visible { background:var(--soft); }
+.group-menu-item:focus-visible { outline:2px solid var(--focus); outline-offset:-2px; }
+.group-menu-item.danger { color:var(--danger-text); border-top:1px solid var(--border); border-radius:0 0 6px 6px; margin-top:3px; }
+.group-menu-icon { flex:0 0 18px; text-align:center; font-size:17px; color:var(--muted); }
+.group-menu-item.danger .group-menu-icon { color:inherit; }
+#groupTransferDialog { width:min(460px,calc(100vw - 24px)); }
+#groupTransferScope { font-weight:600; overflow-wrap:anywhere; margin-bottom:18px; }
+#groupTransferForm > label { display:grid; gap:7px; margin-bottom:16px; }
+
+/* Group actions use context menus; touch users can long-press the name. */
+#appShell #groups [data-group] > button { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
+@media(min-width:881px) {
+ #appShell aside .section-title { padding-right:calc(4px * var(--studio-ui-scale)); }
+ #appShell #newList, #appShell #newGroup { width:calc(28px * var(--studio-ui-scale)); height:calc(28px * var(--studio-ui-scale)); min-height:calc(28px * var(--studio-ui-scale)); }
+}

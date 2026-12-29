@@ -1,3 +1,19 @@
+# v0.6.5 · 列表导出与分组管理 / Playlist export and group management · 2026-12-29
+
+## 中文更新说明
+
+- 新增分组右键菜单与手机长按入口，支持重命名、复制分组、跨列表复制或移动、删除空分组；对齐侧栏操作按钮。
+- 列表设置及分组右键菜单提供 M3U 文件导出；订阅与 EPG 中每个 M3U/TXT 链接的复制按钮后增加对应格式的导出按钮。支持已应用但未发布的草稿。
+- 使用列表或分组名称作为文件名，UTF-8 编码；M3U 保留频道排序、台标、EPG、回放和 FCC。导出不影响已发布订阅或发布历史。
+
+## English release notes
+
+- Added group context menus, mobile long-press, rename, duplicate, cross-playlist copy/move, empty-group deletion and aligned sidebar controls.
+- Download M3U files through playlist settings and group context menus; export the matching M3U or TXT file beside each subscription link, including applied draft edits.
+- UTF-8 files use the playlist or group name; M3U exports preserve channel order, logos, EPG, catch-up and FCC. Export leaves subscriptions and publish history unchanged.
+
+---
+
 # v0.6.4 · 版本检测与移动端布局修复 / Update checks and mobile layout fixes · 2026-10-25
 
 ## 中文更新说明

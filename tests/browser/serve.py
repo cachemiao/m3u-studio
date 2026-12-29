@@ -9,7 +9,13 @@ os.environ.update(
     ADMIN_USER="test-admin",
 )
 sys.path.insert(0, str(root / "app"))
-from server import app
+import server
+
+# The isolated loopback-only browser fixture logs in once per test.
+# Keep production throttling covered by tests/test_app.py, without making
+# a growing UI suite exhaust the 10-login budget for one synthetic IP.
+server.throttled = lambda: False
+app = server.app
 from flask import send_from_directory
 
 

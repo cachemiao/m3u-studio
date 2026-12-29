@@ -27,6 +27,8 @@
     );
   }
   function showAuth(setup) {
+    ctx.closeGroupMenu();
+    if (ctx.$("#groupTransferDialog").open) ctx.$("#groupTransferDialog").close();
     ctx.stopSourceCheck();
     ctx.stopSingleChecks();
     if (ctx.$("#sourceCheckDialog").open) ctx.$("#sourceCheckDialog").close();

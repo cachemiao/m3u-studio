@@ -5,10 +5,11 @@ const version = require("node:fs")
 const nextVersion = version.replace(/\d+$/, (patch) => Number(patch) + 1);
 const headers = { "X-IPTV-Request": "1" };
 async function openWorkspace(page) {
-  await page.request.post("/api/auth/login", {
+  const signedIn = await page.request.post("/api/auth/login", {
     headers,
     data: { username: "test-admin", password: "browser-test-password-only" },
   });
+  expect(signedIn.ok()).toBeTruthy();
   const current = await (await page.request.get("/api/state")).json();
   const channels = Array.from({ length: 12 }, (_, i) => ({
     id: "c" + i,
@@ -118,6 +119,10 @@ test("demo resets and makes no backend/external requests", async ({ page }) => {
   );
   await page.goto("/demo/?lang=zh");
   await expect(page.locator("#backupArchive")).toBeDisabled();
+  await expect(page.locator("#exportListM3u")).toBeDisabled();
+  await page.locator("#settings").click();
+  await expect(page.locator(".subscription-export").first()).toBeDisabled();
+  await page.locator("#settingsDialog .close").click();
   await expect(page.locator("#exportLogos")).toBeDisabled();
   await expect(page.locator(".channel")).toHaveCount(24);
   await page.locator("#import").click();
@@ -371,4 +376,115 @@ test("mobile toolbar keeps select-all aligned with search and wraps selected act
       ).toBeTruthy();
     }
   }
+});
+
+test("export M3U downloads the entire draft without publishing", async ({ page }, testInfo) => {
+  await openWorkspace(page);
+  await page.locator(".channel").first().hover();
+  await page.locator(".channel .actions button").first().click();
+  await page.locator("#channelForm [name=name]").fill("Draft channel");
+  await page.locator("#channelForm button.primary").click();
+  await page.locator("#search").fill("Draft channel");
+  await expect(page.locator(".channel")).toHaveCount(1);
+  await page.locator("#listSettings").click();
+  await page.screenshot({ path: testInfo.outputPath("export-m3u-preview.png"), animations: "disabled" });
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#exportListM3u").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("Sample list.m3u");
+  const m3u = require("node:fs").readFileSync(await download.path(), "utf8");
+  expect(m3u.match(/#EXTINF/g)).toHaveLength(12);
+  expect(m3u).toContain(",Draft channel");
+  expect(m3u).toContain('tvg-id="demo.0"');
+  expect((await (await page.request.get("/api/state")).json()).lists[0].channels[0].name).toBe("Sample 0");
+  await expect(page.locator("#status")).toHaveAttribute("data-save-state", "dirty");
+});
+
+test("group context menu restores rename and duplicate; group and merged export preserve scopes", async ({ page }) => {
+  await openWorkspace(page);
+  await page.locator('#groups [data-group="News"] button').click({button:"right"});
+  const menu = page.locator("#groupOptionsMenu");
+  await expect(menu).toBeVisible();
+  await expect(menu.locator("button")).toHaveCount(5);
+  const groupDownload = page.waitForEvent("download");
+  await menu.locator('[data-action="export"]').click();
+  const group = await groupDownload;
+  expect(group.suggestedFilename()).toBe("News.m3u");
+  expect(require("node:fs").readFileSync(await group.path(), "utf8").match(/#EXTINF/g)).toHaveLength(6);
+  await page.locator('#groups [data-group="News"] button').click({button:"right"});
+  await menu.locator('[data-action="duplicate"]').click();
+  await expect(page.locator("#interactionDialog")).toBeVisible();
+  await page.locator("#interactionConfirm").click();
+  await expect(page.locator(".channel")).toHaveCount(18);
+  await page.locator("#settings").click();
+  const mergedDownload = page.waitForEvent("download");
+  await page.locator('.subscription-export[data-scope="merged"][data-format="m3u"]').click();
+  const merged = await mergedDownload;
+  expect(merged.suggestedFilename()).toBe("tv.m3u");
+  expect(require("node:fs").readFileSync(await merged.path(), "utf8").match(/#EXTINF/g)).toHaveLength(18);
+  expect((await (await page.request.get("/api/state")).json()).lists[0].channels).toHaveLength(12);
+  await page.locator("#settingsDialog .close").click();
+  await page.locator("#undo").click();
+  await expect(page.locator(".channel")).toHaveCount(12);
+});
+
+test("restored group transfer and touch menu keep changes in draft", async ({ page }) => {
+  await openWorkspace(page);
+  const state = await (await page.request.get("/api/state")).json();
+  state.lists.push({id:"two", name:"Target", groups:["News"], channels:[], enabled:false, epg:"", slug:""});
+  expect((await page.request.put("/api/state",{headers,data:state})).ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.locator(".channel")).toHaveCount(12);
+  const news = page.locator('#groups [data-group="News"] button');
+  await page.setViewportSize({width:390,height:960});
+  await news.dispatchEvent("pointerdown",{pointerType:"touch",isPrimary:true,clientX:20,clientY:20});
+  const menu=page.locator("#groupOptionsMenu");
+  await expect(menu).toBeVisible();
+  await news.dispatchEvent("pointerup",{pointerType:"touch",isPrimary:true,clientX:20,clientY:20});
+  await expect(menu).toBeVisible();
+  await menu.locator('[data-action="transfer"]').click();
+  const transfer=page.locator("#groupTransferDialog");
+  await expect(transfer).toBeVisible();
+  await page.locator("#groupTransferMode").selectOption("move");
+  await page.locator("#groupTransferTarget").selectOption("two");
+  await page.locator("#groupTransferApply").click();
+  await expect(transfer).toBeHidden();
+  await expect(page.locator(".channel")).toHaveCount(6);
+  await page.locator("#lists .nav-item > button").getByText("Target",{exact:true}).click();
+  await expect(page.locator(".channel")).toHaveCount(6);
+  const published=await (await page.request.get("/api/state")).json();
+  expect(published.lists[0].channels).toHaveLength(12);
+  expect(published.lists[1].channels).toHaveLength(0);
+});
+
+test("each subscription link has a copy then format-specific export button", async ({ page }, testInfo) => {
+  await openWorkspace(page);
+  await page.locator("#settings").click();
+  const rows = page.locator("#links .subscription-row");
+  await expect(rows).toHaveCount(4);
+  for (const row of await rows.all()) {
+    await expect(row.locator("button")).toHaveCount(2);
+    await expect(row.locator("button").last()).toHaveClass("subscription-export");
+  }
+  for (const [scope, format, filename] of [["merged","txt","tv.txt"],["one","txt","Sample list.txt"],["one","m3u","Sample list.m3u"]]) {
+    const pending = page.waitForEvent("download");
+    await page.locator(`.subscription-export[data-scope="${scope}"][data-format="${format}"]`).click();
+    const file = await pending;
+    expect(file.suggestedFilename()).toBe(filename);
+    const content = require("node:fs").readFileSync(await file.path(),"utf8");
+    expect(content).toContain("Sample 0");
+    if (format==="txt") expect(content).toContain("News,#genre#");
+    else expect(content).toContain("#EXTM3U");
+  }
+  await page.screenshot({path:testInfo.outputPath("subscription-export-desktop.png"),animations:"disabled"});
+  for(const size of [320,390]){
+    await page.setViewportSize({width:size,height:960});
+    for(const row of await rows.all()){
+      const box=await row.boundingBox();
+      const exportBox=await row.locator("button").last().boundingBox();
+      expect(exportBox.x+exportBox.width).toBeLessThanOrEqual(box.x+box.width+1);
+      expect(exportBox.x+exportBox.width).toBeLessThanOrEqual(size);
+    }
+  }
+  await page.screenshot({path:testInfo.outputPath("subscription-export-mobile.png"),animations:"disabled"});
 });

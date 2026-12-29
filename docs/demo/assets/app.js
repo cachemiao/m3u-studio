@@ -95,6 +95,7 @@ function button(text, action, cls) {
 }
 function render() {
   if (!ctx.model.state) return;
+  ctx.closeGroupMenu?.();
   const list = current();
   $("#lists").replaceChildren();
   ctx.model.state.lists.forEach((x) => {
@@ -157,60 +158,9 @@ function render() {
           ctx.model.group = g;
           render();
         }),
-        button(
-          "✎",
-          async () => {
-            const name = await uiPrompt({
-              title: ctx.t("m5"),
-              value: g,
-              trim: false,
-              confirmLabel: ctx.t("uiSave"),
-              validate: (value) =>
-                !value
-                  ? ctx.t("uiNameRequired")
-                  : value !== g && list.groups.includes(value)
-                    ? ctx.t("m6")
-                    : null,
-            });
-            if (!name || name === g) return;
-            if (list.groups.includes(name)) return toast(ctx.t("m6"));
-            list.groups[list.groups.indexOf(g)] = name;
-            list.channels.forEach((ch) => {
-              if (ch.group === g) ch.group = name;
-            });
-            if (ctx.model.group === g) ctx.model.group = name;
-            changed();
-          },
-          "small",
-        ),
-        button(
-          "×",
-          async () => {
-            if (list.channels.some((c) => c.group === g))
-              return toast(ctx.t("m7"));
-            if (
-              !(await uiConfirm(
-                ctx.t("m8") +
-                  g +
-                  (window.M3UI18n.language === "zh" ? "？" : "?"),
-              ))
-            )
-              return;
-            list.groups = list.groups.filter((x) => x !== g);
-            ctx.model.group = "";
-            changed();
-          },
-          "small",
-        ),
+        el("span", String(list.channels.filter(ch => ch.group === g).length), "group-count"),
       );
-      row.insertBefore(
-        el(
-          "span",
-          String(list.channels.filter((ch) => ch.group === g).length),
-          "group-count",
-        ),
-        row.querySelector(".small"),
-      );
+      ctx.bindGroupMenu(row, list, g);
       ctx.bindSidebarDrag(row, "group", g);
       $("#groups").append(row);
     });
@@ -562,6 +512,7 @@ ctx.transport =
   });
 ctx.request = window.M3UDemo?.fetch || window.fetch.bind(window);
 const controllers = [
+  M3UStudio.createGroups(ctx),
   M3UStudio.createTooltips(ctx),
   M3UStudio.createDragging(ctx),
   M3UStudio.createEditor(ctx),
